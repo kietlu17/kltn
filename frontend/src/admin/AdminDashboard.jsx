@@ -220,7 +220,10 @@ export default function AdminDashboard() {
   }, [tab, navigate]);
 
   useEffect(() => {
-    if (activeTab === 'overview') loadOverview();
+    if (activeTab === 'overview') {
+      loadOverview();
+      loadShops();
+    }
     if (activeTab === 'users') {
       loadUsers();
       loadProfiles();
@@ -671,14 +674,17 @@ export default function AdminDashboard() {
               <div className="admin-card-header"><div><h3>Người bán nổi bật</h3><p>Xếp hạng theo doanh số hợp lệ</p></div><button type="button" className="admin-text-button" onClick={() => { setUserRoleFilter('seller'); navigate('/admin/dashboard/users'); }}>Xem tất cả</button></div>
               {overview.topShops.length ? (
                 <div className="admin-shop-ranking">
-                  {overview.topShops.map((shop, index) => (
-                    <div key={shop.shopId}>
-                      <span className="admin-rank">{index + 1}</span>
-                      <span className="admin-shop-avatar">{shop.shopId.slice(0, 1).toUpperCase()}</span>
-                      <span className="admin-shop-name"><strong>{shop.shopId}</strong><small>{shop.orders} đơn hợp lệ</small></span>
-                      <strong>{formatCurrency(shop.revenue)}</strong>
-                    </div>
-                  ))}
+                  {overview.topShops.map((shop, index) => {
+                    const name = shopName(shop.shopId);
+                    return (
+                      <div key={shop.shopId}>
+                        <span className="admin-rank">{index + 1}</span>
+                        <span className="admin-shop-avatar">{String(name).trim().slice(0, 1).toUpperCase()}</span>
+                        <span className="admin-shop-name"><strong title={shop.shopId}>{name}</strong><small>{shop.orders} đơn hợp lệ</small></span>
+                        <strong>{formatCurrency(shop.revenue)}</strong>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : <div className="admin-empty-mini">Chưa có dữ liệu doanh số người bán.</div>}
             </article>
