@@ -112,7 +112,14 @@ export default function SellerProductList() {
             <div>{Number(product.sold ?? 0)}</div>
             <div>{product.availableStock ?? product.quantity ?? 0}</div>
             <div>{categoryMap.get(product.categoryId)?.name || '-'}</div>
-            <div>{product.moderationStatus || 'pending'}</div>
+            <div>
+              {product.moderationStatus || 'pending'}
+              {product.isHidden && (
+                <small className="admin-hidden-reason" style={{ color: '#b91c1c' }}>
+                  Admin đã ẩn khỏi sàn{product.hiddenReason ? `: ${product.hiddenReason}` : ''}
+                </small>
+              )}
+            </div>
             <div>
               <Link to={`/seller/products/edit/${product._id || product.id}`} className="btn btn-outline">Sửa</Link>
             </div>

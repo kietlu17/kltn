@@ -42,7 +42,14 @@ const productSchema = new mongoose.Schema(
     moderatedAt: { type: Date, default: null },
     moderationNote: { type: String, default: '' },
     strikeCount: { type: Number, default: 0 },
-    lastStrikeReason: { type: String, default: '' }
+    lastStrikeReason: { type: String, default: '' },
+    // Admin on/off switch for the marketplace, independent of moderation:
+    // a hidden product keeps its moderation status and data, but buyers,
+    // carts, orders and the chatbot stop seeing it until an admin shows it again.
+    isHidden: { type: Boolean, default: false, index: true },
+    hiddenBy: { type: String, default: null },
+    hiddenAt: { type: Date, default: null },
+    hiddenReason: { type: String, default: '' }
   },
   { timestamps: true }
 );

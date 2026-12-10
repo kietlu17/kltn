@@ -10,6 +10,23 @@ const {
 const { evaluateProductContent } = require('../moderation/keywordRules');
 const { uploadProductFile } = require('../services/objectStorage');
 
+const ADMIN_ONLY_FIELDS = [
+  'moderationStatus',
+  'moderatedBy',
+  'moderatedAt',
+  'moderationNote',
+  'strikeCount',
+  'lastStrikeReason',
+  'isHidden',
+  'hiddenBy',
+  'hiddenAt',
+  'hiddenReason'
+];
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function parseNumber(value, fallback = 0) {
   const parsed = Number(value);
   if (Number.isFinite(parsed)) return parsed;
@@ -342,6 +359,7 @@ async function getProducts(req, res) {
       role === 'seller' && shopId && String(shopId) === String(requesterShopId);
     if (!isAdmin && !isSellerViewingOwnShop) {
       filter.moderationStatus = 'approved';
+      filter.isHidden = { $ne: true };
     }
     const sortBy = buildProductsSort(sort);
     if (pagination.enabled) {
@@ -383,7 +401,7 @@ async function getProductsByIds(req, res) {
     const filter = { _id: { $in: ids } };
     if (role !== 'admin') {
       filter.$or = [
-        { moderationStatus: 'approved' },
+        { moderationStatus: 'approved', isHidden: { $ne: true } },
         { shopId: String(requesterShopId || '') }
       ];
     }
@@ -405,7 +423,7 @@ async function getProductById(req, res) {
     const requesterShopId = req.headers['x-user-shop-id'] || req.headers['x-user-id'] || '';
     const isAdmin = role === 'admin';
     const isSellerOwner = role === 'seller' && String(product.shopId) === String(requesterShopId);
-    if (!isAdmin && !isSellerOwner && product.moderationStatus !== 'approved') {
+    if (!isAdmin && !isSellerOwner && (product.moderationStatus !== 'approved' || product.isHidden)) {
       return res.status(404).json({ message: 'Product not found' });
     }
     return res.json(product);
@@ -429,6 +447,9 @@ async function updateProduct(req, res) {
     const updates = { ...req.body };
     delete updates.shopId;
     delete updates.sold;
+    // Admin-controlled fields: a seller must not be able to unhide a product
+    // or reset its strikes by sending them in the edit form.
+    ADMIN_ONLY_FIELDS.forEach((field) => delete updates[field]);
 
     if (updates.categoryId === '') {
       updates.categoryId = null;
@@ -614,6 +635,71 @@ async function moderateProduct(req, res) {
   }
 }
 
+async function getAdminProducts(req, res) {
+  try {
+    const { q, visibility, moderationStatus, shopId } = req.query;
+    const pagination = parseProductsPagination({ ...req.query, paginated: 'true' });
+    const filter = {};
+    if (q && String(q).trim()) filter.name = { $regex: escapeRegex(String(q).trim()), $options: 'i' };
+    if (shopId) filter.shopId = String(shopId);
+    if (moderationStatus) filter.moderationStatus = String(moderationStatus);
+    if (visibility === 'hidden') filter.isHidden = true;
+    if (visibility === 'visible') filter.isHidden = { $ne: true };
+
+    const skip = (pagination.page - 1) * pagination.limit;
+    const [items, total] = await Promise.all([
+      Product.find(filter).sort({ updatedAt: -1, _id: -1 }).skip(skip).limit(pagination.limit),
+      Product.countDocuments(filter)
+    ]);
+    const totalPages = Math.max(1, Math.ceil(total / pagination.limit));
+    return res.json({
+      items,
+      pagination: {
+        page: pagination.page,
+        limit: pagination.limit,
+        total,
+        totalPages,
+        hasNextPage: pagination.page < totalPages,
+        hasPrevPage: pagination.page > 1
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ message: 'Get admin products failed', error: err.message });
+  }
+}
+
+async function setProductVisibility(req, res) {
+  try {
+    const { hidden, note } = req.body || {};
+    if (typeof hidden !== 'boolean') {
+      return res.status(400).json({ message: 'hidden must be true or false' });
+    }
+    const updates = hidden
+      ? {
+          isHidden: true,
+          hiddenBy: req.headers['x-user-id'] || null,
+          hiddenAt: new Date(),
+          hiddenReason: typeof note === 'string' ? note.trim() : ''
+        }
+      : { isHidden: false, hiddenBy: null, hiddenAt: null, hiddenReason: '' };
+
+    const product = await Product.findByIdAndUpdate(req.params.id, updates, { new: true });
+    if (!product) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+    // Downstream consumers (chatbot index, etc.) re-read the product on this
+    // event and drop or restore it based on what the public API now returns.
+    try {
+      await publishProductUpdated(product);
+    } catch (eventErr) {
+      console.error('Publish visibility product.updated failed', eventErr.message);
+    }
+    return res.json(product);
+  } catch (err) {
+    return res.status(500).json({ message: 'Update product visibility failed', error: err.message });
+  }
+}
+
 async function deleteProductByAdmin(req, res) {
   try {
     const product = await Product.findByIdAndDelete(req.params.id);
@@ -640,5 +726,7 @@ module.exports = {
   deleteProduct,
   getPendingProducts,
   moderateProduct,
+  getAdminProducts,
+  setProductVisibility,
   deleteProductByAdmin
 };

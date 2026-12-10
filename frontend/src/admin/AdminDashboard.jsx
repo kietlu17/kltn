@@ -118,9 +118,27 @@ export default function AdminDashboard() {
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [userStatusFilter, setUserStatusFilter] = useState('all');
+  const [catalog, setCatalog] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
+  const [catalogSearchInput, setCatalogSearchInput] = useState('');
+  const [catalogQuery, setCatalogQuery] = useState({ q: '', visibility: 'all', page: 1 });
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [visibilityBusyId, setVisibilityBusyId] = useState('');
 
   const loadUsers = () => api.get('/auth/admin/users').then((res) => setUsers(res.data || [])).catch(() => setUsers([]));
   const loadPendingProducts = () => api.get('/products/admin/pending').then((res) => setPendingProducts(res.data || [])).catch(() => setPendingProducts([]));
+  const loadCatalog = (query = catalogQuery) => {
+    setCatalogLoading(true);
+    const params = { page: query.page, limit: 20 };
+    if (query.q) params.q = query.q;
+    if (query.visibility !== 'all') params.visibility = query.visibility;
+    return api.get('/products/admin/list', { params })
+      .then((res) => setCatalog({
+        items: res.data?.items || [],
+        pagination: res.data?.pagination || { page: 1, totalPages: 1, total: 0 }
+      }))
+      .catch(() => setCatalog({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } }))
+      .finally(() => setCatalogLoading(false));
+  };
   const loadOrders = () => api.get('/orders/admin/orders').then((res) => setOrders(res.data || [])).catch(() => setOrders([]));
   const loadDisputes = () => api.get('/orders/admin/disputes').then((res) => setDisputes(res.data || [])).catch(() => setDisputes([]));
   const loadCategories = () => api.get('/categories/admin/all').then((res) => setCategories(res.data || [])).catch(() => setCategories([]));
@@ -174,6 +192,10 @@ export default function AdminDashboard() {
     if (activeTab === 'finance') loadPlatformWallet();
     if (activeTab === 'categories') loadCategories();
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'products') loadCatalog(catalogQuery);
+  }, [activeTab, catalogQuery]);
 
   const activeCounts = useMemo(
     () => ({
@@ -298,8 +320,32 @@ export default function AdminDashboard() {
       await api.patch(`/products/admin/${productId}/moderate`, { action });
       showToast(action === 'approve' ? 'Đã duyệt sản phẩm' : 'Đã từ chối sản phẩm');
       loadPendingProducts();
+      loadCatalog();
     } catch (err) {
       showToast(err?.response?.data?.message || 'Duyệt sản phẩm thất bại', 'error');
+    }
+  }
+
+  async function setProductHidden(product, hidden) {
+    const productId = product._id || product.id;
+    let note = '';
+    if (hidden) {
+      const reason = window.prompt(`Ẩn "${product.name}" khỏi sàn? Nhập lý do (không bắt buộc):`, '');
+      if (reason === null) return;
+      note = reason;
+    }
+    setVisibilityBusyId(productId);
+    try {
+      const res = await api.patch(`/products/admin/${productId}/visibility`, { hidden, note });
+      setCatalog((current) => ({
+        ...current,
+        items: current.items.map((item) => ((item._id || item.id) === productId ? res.data : item))
+      }));
+      showToast(hidden ? 'Đã ẩn sản phẩm khỏi sàn' : 'Đã hiển thị lại sản phẩm trên sàn');
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Cập nhật hiển thị thất bại', 'error');
+    } finally {
+      setVisibilityBusyId('');
     }
   }
 
@@ -308,6 +354,7 @@ export default function AdminDashboard() {
       await api.delete(`/products/admin/${productId}`);
       showToast('Đã xóa sản phẩm');
       loadPendingProducts();
+      loadCatalog();
     } catch (err) {
       showToast(err?.response?.data?.message || 'Xóa thất bại', 'error');
     }
@@ -602,6 +649,89 @@ export default function AdminDashboard() {
               </div>
             ))}
           </div>
+          {!pendingProducts.length && <div className="admin-empty-mini">Không có sản phẩm nào chờ duyệt.</div>}
+
+          <SectionHeader title="Hiển thị sản phẩm trên sàn" subtitle={`${catalog.pagination.total || 0} sản phẩm`} />
+          <form
+            className="admin-user-filters"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setCatalogQuery((current) => ({ ...current, q: catalogSearchInput.trim(), page: 1 }));
+            }}
+          >
+            <input aria-label="Tìm sản phẩm" value={catalogSearchInput} onChange={(event) => setCatalogSearchInput(event.target.value)} placeholder="Tìm theo tên sản phẩm, nhấn Enter..." />
+            <select
+              aria-label="Lọc theo hiển thị"
+              value={catalogQuery.visibility}
+              onChange={(event) => setCatalogQuery((current) => ({ ...current, visibility: event.target.value, page: 1 }))}
+            >
+              <option value="all">Tất cả</option>
+              <option value="visible">Đang hiển thị</option>
+              <option value="hidden">Đã ẩn</option>
+            </select>
+            <button type="submit" className="btn btn-outline">Tìm</button>
+          </form>
+          <div className="seller-table admin-table admin-catalog-table">
+            <div className="seller-table-row seller-table-head">
+              <div>Tên</div>
+              <div>Shop</div>
+              <div>Giá</div>
+              <div>Trạng thái</div>
+              <div>Thao tác</div>
+            </div>
+            {catalog.items.map((product) => {
+              const productId = product._id || product.id;
+              const hidden = Boolean(product.isHidden);
+              return (
+                <div key={productId} className="seller-table-row">
+                  <div>
+                    {product.name}
+                    {hidden && product.hiddenReason && <small className="muted admin-hidden-reason">Lý do ẩn: {product.hiddenReason}</small>}
+                  </div>
+                  <div>{product.shopId}</div>
+                  <div>{formatCurrency(product.price)}</div>
+                  <div>
+                    <span className={`admin-status-badge ${hidden ? 'locked' : 'active'}`}>{hidden ? 'Đã ẩn' : 'Đang hiển thị'}</span>
+                    {product.moderationStatus !== 'approved' && (
+                      <small className="muted admin-hidden-reason">Kiểm duyệt: {product.moderationStatus || 'pending'}</small>
+                    )}
+                  </div>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className={hidden ? 'btn btn-primary' : 'btn btn-outline'}
+                      disabled={visibilityBusyId === productId}
+                      onClick={() => setProductHidden(product, !hidden)}
+                    >
+                      {hidden ? 'Hiện' : 'Ẩn'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {!catalogLoading && !catalog.items.length && <div className="admin-empty-mini">Không có sản phẩm phù hợp.</div>}
+          {catalog.pagination.totalPages > 1 && (
+            <div className="admin-actions admin-pagination">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!catalog.pagination.hasPrevPage || catalogLoading}
+                onClick={() => setCatalogQuery((current) => ({ ...current, page: current.page - 1 }))}
+              >
+                Trước
+              </button>
+              <span>Trang {catalog.pagination.page}/{catalog.pagination.totalPages}</span>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!catalog.pagination.hasNextPage || catalogLoading}
+                onClick={() => setCatalogQuery((current) => ({ ...current, page: current.page + 1 }))}
+              >
+                Sau
+              </button>
+            </div>
+          )}
         </>
       )}
 

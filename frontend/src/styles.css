@@ -3423,6 +3423,28 @@ img {
     minmax(280px, 1.8fr);
 }
 
+.admin-catalog-table .seller-table-row {
+  min-width: 920px;
+  grid-template-columns:
+    minmax(260px, 2fr)
+    minmax(200px, 1.4fr)
+    minmax(130px, 0.8fr)
+    minmax(150px, 0.9fr)
+    minmax(110px, 0.7fr);
+}
+
+.admin-hidden-reason {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.admin-pagination {
+  justify-content: center;
+  align-items: center;
+  margin-top: 12px;
+}
+
 .admin-orders-table .seller-table-row {
   min-width: 920px;
   grid-template-columns:
