@@ -285,6 +285,47 @@ async function unlockUser(req, res) {
   }
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function updateUserByAdmin(req, res) {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    const { email } = req.body || {};
+    if (email !== undefined) {
+      const nextEmail = String(email).trim();
+      if (!EMAIL_PATTERN.test(nextEmail)) {
+        return res.status(400).json({ message: 'Email không hợp lệ' });
+      }
+      if (nextEmail !== user.email) {
+        const taken = await User.findOne({ email: nextEmail, _id: { $ne: user._id } });
+        if (taken) {
+          return res.status(409).json({ message: 'Email đã được dùng cho tài khoản khác' });
+        }
+        user.email = nextEmail;
+        // The session token carries the email: end existing sessions so the
+        // user signs in again with the new address.
+        user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+      }
+    }
+    await user.save();
+    return res.json({
+      id: user._id,
+      email: user.email,
+      role: user.role,
+      shopId: user.shopId || null,
+      isActive: user.isActive !== false,
+      tokenVersion: Number(user.tokenVersion || 0),
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt
+    });
+  } catch (err) {
+    return res.status(500).json({ message: 'Update user failed', error: err.message });
+  }
+}
+
 module.exports = {
   register,
   login,
@@ -292,5 +333,6 @@ module.exports = {
   validateToken,
   getAdminUsers,
   lockUser,
-  unlockUser
+  unlockUser,
+  updateUserByAdmin
 };

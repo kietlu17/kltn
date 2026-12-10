@@ -40,6 +40,25 @@ function formatSettlementStatus(status) {
   return '-';
 }
 
+function formatRole(role) {
+  if (role === 'buyer') return 'Người mua';
+  if (role === 'seller') return 'Người bán';
+  return 'Quản trị';
+}
+
+function formatDateTime(value) {
+  const date = new Date(value || 0);
+  if (!value || Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString('vi-VN');
+}
+
+function formatInvoiceMode(mode) {
+  if (mode === 'checkout_form') return 'Điền khi thanh toán';
+  if (mode === 'chat_required') return 'Yêu cầu qua chat';
+  if (mode === 'off') return 'Tắt';
+  return '-';
+}
+
 function formatLegalEntityType(type) {
   const key = String(type || '').toLowerCase();
   if (key === 'company') return 'Công ty';
@@ -123,8 +142,26 @@ export default function AdminDashboard() {
   const [catalogQuery, setCatalogQuery] = useState({ q: '', visibility: 'all', page: 1 });
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [visibilityBusyId, setVisibilityBusyId] = useState('');
+  const [shopsById, setShopsById] = useState(new Map());
+  const [profilesByUserId, setProfilesByUserId] = useState(new Map());
+  const [detailUser, setDetailUser] = useState(null);
+  const [detailProfile, setDetailProfile] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailEditing, setDetailEditing] = useState(false);
+  const [detailForm, setDetailForm] = useState({ email: '', name: '', phone: '', address: '' });
+  const [detailSaving, setDetailSaving] = useState(false);
 
   const loadUsers = () => api.get('/auth/admin/users').then((res) => setUsers(res.data || [])).catch(() => setUsers([]));
+  const loadShops = () => api.get('/shops')
+    .then((res) => setShopsById(new Map((res.data || []).map((shop) => [String(shop._id || shop.id), shop]))))
+    .catch(() => setShopsById(new Map()));
+  const loadProfiles = () => api.get('/users')
+    .then((res) => setProfilesByUserId(new Map((res.data || []).map((profile) => [String(profile.userId), profile]))))
+    .catch(() => setProfilesByUserId(new Map()));
+  const shopName = (shopId) => {
+    if (!shopId) return '-';
+    return shopsById.get(String(shopId))?.name || shopId;
+  };
   const loadPendingProducts = () => api.get('/products/admin/pending').then((res) => setPendingProducts(res.data || [])).catch(() => setPendingProducts([]));
   const loadCatalog = (query = catalogQuery) => {
     setCatalogLoading(true);
@@ -184,7 +221,12 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (activeTab === 'overview') loadOverview();
-    if (activeTab === 'users') loadUsers();
+    if (activeTab === 'users') {
+      loadUsers();
+      loadProfiles();
+      loadShops();
+    }
+    if (activeTab === 'products') loadShops();
     if (activeTab === 'products') loadPendingProducts();
     if (activeTab === 'orders') loadOrders();
     if (activeTab === 'disputes') loadDisputes();
@@ -297,12 +339,20 @@ export default function AdminDashboard() {
   const filteredUsers = useMemo(() => {
     const keyword = userSearch.trim().toLowerCase();
     return users.filter((user) => {
-      const matchesKeyword = !keyword || String(user.email || '').toLowerCase().includes(keyword) || String(user.shopId || '').toLowerCase().includes(keyword);
+      const profile = profilesByUserId.get(String(user.id));
+      const searchable = [
+        user.email,
+        user.shopId,
+        profile?.name,
+        profile?.phone,
+        user.shopId ? shopsById.get(String(user.shopId))?.name : ''
+      ];
+      const matchesKeyword = !keyword || searchable.some((value) => String(value || '').toLowerCase().includes(keyword));
       const matchesRole = userRoleFilter === 'all' || user.role === userRoleFilter;
       const matchesStatus = userStatusFilter === 'all' || (userStatusFilter === 'active' ? user.isActive !== false : user.isActive === false);
       return matchesKeyword && matchesRole && matchesStatus;
     });
-  }, [users, userSearch, userRoleFilter, userStatusFilter]);
+  }, [users, userSearch, userRoleFilter, userStatusFilter, profilesByUserId, shopsById]);
 
   async function setUserLock(user, isActive) {
     try {
@@ -310,8 +360,75 @@ export default function AdminDashboard() {
       await api.patch(`/auth/admin/users/${user.id}/${action}`);
       showToast(`Đã ${isActive ? 'mở khóa' : 'khóa'} tài khoản`);
       loadUsers();
+      if (detailUser && String(detailUser.id) === String(user.id)) {
+        setDetailUser((current) => (current ? { ...current, isActive } : current));
+      }
     } catch (err) {
       showToast(err?.response?.data?.message || 'Thao tác tài khoản thất bại', 'error');
+    }
+  }
+
+  async function openUserDetail(user) {
+    setDetailUser(user);
+    setDetailProfile(null);
+    setDetailEditing(false);
+    setDetailLoading(true);
+    try {
+      const res = await api.get(`/users/admin/${user.id}`);
+      setDetailProfile(res.data || null);
+    } catch (err) {
+      setDetailProfile(null);
+      showToast(err?.response?.data?.message || 'Không tải được hồ sơ người dùng', 'error');
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  function closeUserDetail() {
+    if (detailSaving) return;
+    setDetailUser(null);
+    setDetailProfile(null);
+    setDetailEditing(false);
+  }
+
+  function startEditUser() {
+    setDetailForm({
+      email: detailUser?.email || '',
+      name: detailProfile?.name || '',
+      phone: detailProfile?.phone || '',
+      address: detailProfile?.address || ''
+    });
+    setDetailEditing(true);
+  }
+
+  async function saveUserDetail(event) {
+    event.preventDefault();
+    if (!detailUser) return;
+    setDetailSaving(true);
+    try {
+      let nextUser = detailUser;
+      const nextEmail = detailForm.email.trim();
+      if (nextEmail !== detailUser.email) {
+        const res = await api.patch(`/auth/admin/users/${detailUser.id}`, { email: nextEmail });
+        nextUser = { ...detailUser, ...res.data };
+      }
+      const profileRes = await api.put(`/users/admin/${detailUser.id}`, {
+        name: detailForm.name,
+        phone: detailForm.phone,
+        address: detailForm.address
+      });
+      setDetailUser(nextUser);
+      setDetailProfile(profileRes.data);
+      setUsers((current) => current.map((item) => (String(item.id) === String(nextUser.id) ? { ...item, ...nextUser } : item)));
+      setProfilesByUserId((current) => new Map(current).set(String(detailUser.id), profileRes.data));
+      setDetailEditing(false);
+      showToast(nextEmail !== detailUser.email
+        ? 'Đã lưu. Người dùng cần đăng nhập lại bằng email mới.'
+        : 'Đã lưu thông tin người dùng');
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Lưu thông tin thất bại', 'error');
+    } finally {
+      setDetailSaving(false);
     }
   }
 
@@ -579,7 +696,7 @@ export default function AdminDashboard() {
             <div><span>Cần rà soát</span><strong>{overview.lockedUsers.length}</strong></div>
           </div>
           <div className="admin-user-filters">
-            <input aria-label="Tìm người dùng" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Tìm theo email hoặc mã shop..." />
+            <input aria-label="Tìm người dùng" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Tìm theo email, họ tên, SĐT hoặc tên shop..." />
             <select aria-label="Lọc theo vai trò" value={userRoleFilter} onChange={(event) => setUserRoleFilter(event.target.value)}>
               <option value="all">Tất cả vai trò</option>
               <option value="buyer">Người mua</option>
@@ -595,28 +712,147 @@ export default function AdminDashboard() {
           <div className="seller-table admin-table admin-users-table">
             <div className="seller-table-row seller-table-head">
               <div>Email</div>
+              <div>Họ tên / SĐT</div>
               <div>Vai trò</div>
               <div>Trạng thái</div>
               <div>Thao tác</div>
             </div>
-            {filteredUsers.map((user) => (
-              <div key={user.id} className="seller-table-row">
-                <div>{user.email}</div>
-                <div><span className={`admin-role-badge ${user.role}`}>{user.role === 'buyer' ? 'Người mua' : user.role === 'seller' ? 'Người bán' : 'Quản trị'}</span></div>
-                <div><span className={`admin-status-badge ${user.isActive ? 'active' : 'locked'}`}>{user.isActive ? 'Hoạt động' : 'Đã khóa'}</span></div>
-                <div>
-                  {user.role === 'admin' ? (
-                    <span className="muted">Bảo vệ</span>
-                  ) : (
-                    <button type="button" className="btn btn-ghost" onClick={() => setUserLock(user, !user.isActive)}>
-                      {user.isActive ? 'Khóa' : 'Mở khóa'}
+            {filteredUsers.map((user) => {
+              const profile = profilesByUserId.get(String(user.id));
+              return (
+                <div key={user.id} className="seller-table-row">
+                  <div>
+                    {user.email}
+                    {user.role === 'seller' && user.shopId && <small className="muted admin-hidden-reason">Shop: {shopName(user.shopId)}</small>}
+                  </div>
+                  <div>
+                    {profile?.name || <span className="muted">Chưa cập nhật</span>}
+                    {profile?.phone && <small className="muted admin-hidden-reason">{profile.phone}</small>}
+                  </div>
+                  <div><span className={`admin-role-badge ${user.role}`}>{formatRole(user.role)}</span></div>
+                  <div><span className={`admin-status-badge ${user.isActive ? 'active' : 'locked'}`}>{user.isActive ? 'Hoạt động' : 'Đã khóa'}</span></div>
+                  <div className="admin-actions">
+                    <button type="button" className="btn btn-outline" onClick={() => openUserDetail(user)}>
+                      Chi tiết
                     </button>
-                  )}
+                    {user.role !== 'admin' && (
+                      <button type="button" className="btn btn-ghost" onClick={() => setUserLock(user, !user.isActive)}>
+                        {user.isActive ? 'Khóa' : 'Mở khóa'}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              );
+            })}
             ))}
           </div>
           {!filteredUsers.length && <div className="admin-empty-mini">Không tìm thấy tài khoản phù hợp với bộ lọc.</div>}
+
+          {detailUser && (() => {
+            const shop = detailUser.shopId ? shopsById.get(String(detailUser.shopId)) : null;
+            const addresses = Array.isArray(detailProfile?.addresses) ? detailProfile.addresses : [];
+            return (
+              <div className="admin-modal-backdrop" onClick={closeUserDetail}>
+                <div className="admin-modal" role="dialog" aria-modal="true" aria-label="Chi tiết người dùng" onClick={(event) => event.stopPropagation()}>
+                  <div className="admin-modal-header">
+                    <div>
+                      <h3>{detailProfile?.name || detailUser.email}</h3>
+                      <span className={`admin-role-badge ${detailUser.role}`}>{formatRole(detailUser.role)}</span>{' '}
+                      <span className={`admin-status-badge ${detailUser.isActive ? 'active' : 'locked'}`}>{detailUser.isActive ? 'Hoạt động' : 'Đã khóa'}</span>
+                    </div>
+                    <button type="button" className="btn btn-ghost" onClick={closeUserDetail} aria-label="Đóng">✕</button>
+                  </div>
+
+                  {detailLoading ? (
+                    <div className="admin-empty-mini">Đang tải hồ sơ...</div>
+                  ) : detailEditing ? (
+                    <form className="admin-modal-form" onSubmit={saveUserDetail}>
+                      <label>
+                        Email đăng nhập
+                        <input type="email" required value={detailForm.email} onChange={(event) => setDetailForm((current) => ({ ...current, email: event.target.value }))} />
+                        {detailForm.email.trim() !== detailUser.email && (
+                          <small className="muted">Đổi email sẽ đăng xuất người dùng khỏi mọi thiết bị.</small>
+                        )}
+                      </label>
+                      <label>
+                        Họ tên
+                        <input value={detailForm.name} maxLength={120} onChange={(event) => setDetailForm((current) => ({ ...current, name: event.target.value }))} />
+                      </label>
+                      <label>
+                        Số điện thoại
+                        <input value={detailForm.phone} maxLength={15} onChange={(event) => setDetailForm((current) => ({ ...current, phone: event.target.value }))} />
+                      </label>
+                      <label>
+                        Địa chỉ
+                        <textarea rows={2} value={detailForm.address} maxLength={300} onChange={(event) => setDetailForm((current) => ({ ...current, address: event.target.value }))} />
+                      </label>
+                      <div className="admin-actions">
+                        <button type="submit" className="btn btn-primary" disabled={detailSaving}>{detailSaving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
+                        <button type="button" className="btn btn-ghost" disabled={detailSaving} onClick={() => setDetailEditing(false)}>Hủy</button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <section className="admin-modal-section">
+                        <h4>Tài khoản</h4>
+                        <dl className="admin-detail-list">
+                          <dt>Email</dt><dd>{detailUser.email}</dd>
+                          <dt>Mã người dùng</dt><dd>{detailUser.id}</dd>
+                          <dt>Ngày tạo</dt><dd>{formatDateTime(detailUser.createdAt)}</dd>
+                        </dl>
+                      </section>
+                      <section className="admin-modal-section">
+                        <h4>Hồ sơ</h4>
+                        <dl className="admin-detail-list">
+                          <dt>Họ tên</dt><dd>{detailProfile?.name || '-'}</dd>
+                          <dt>Số điện thoại</dt><dd>{detailProfile?.phone || '-'}</dd>
+                          <dt>Địa chỉ</dt><dd>{detailProfile?.address || '-'}</dd>
+                          <dt>Cập nhật lần cuối</dt><dd>{formatDateTime(detailProfile?.updatedAt)}</dd>
+                        </dl>
+                      </section>
+                      <section className="admin-modal-section">
+                        <h4>Sổ địa chỉ ({addresses.length})</h4>
+                        {addresses.length ? (
+                          <ul className="admin-address-list">
+                            {addresses.map((item) => (
+                              <li key={item._id}>
+                                <strong>{item.fullName || '-'}</strong> · {item.phone || '-'}
+                                {item.isDefault && <span className="admin-status-badge active">Mặc định</span>}
+                                <div className="muted">{[item.line1, item.line2, item.city, item.state, item.country].filter(Boolean).join(', ')}</div>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : <div className="muted">Chưa có địa chỉ nào.</div>}
+                      </section>
+                      {detailUser.role === 'seller' && (
+                        <section className="admin-modal-section">
+                          <h4>Cửa hàng</h4>
+                          {shop ? (
+                            <dl className="admin-detail-list">
+                              <dt>Tên shop</dt><dd>{shop.name}</dd>
+                              <dt>Mô tả</dt><dd>{shop.description || '-'}</dd>
+                              <dt>Loại hình</dt><dd>{formatLegalEntityType(shop.legalEntityType)}</dd>
+                              <dt>Mã số thuế</dt><dd>{shop.taxCode || '-'}</dd>
+                              <dt>Hóa đơn</dt><dd>{formatInvoiceMode(shop.invoiceRequestMode)}</dd>
+                              <dt>Ngày mở shop</dt><dd>{formatDateTime(shop.createdAt)}</dd>
+                            </dl>
+                          ) : <div className="muted">Không tìm thấy shop ({detailUser.shopId || 'chưa gắn shop'}).</div>}
+                        </section>
+                      )}
+                      <div className="admin-actions">
+                        <button type="button" className="btn btn-primary" onClick={startEditUser}>Chỉnh sửa</button>
+                        {detailUser.role !== 'admin' && (
+                          <button type="button" className="btn btn-outline" onClick={() => setUserLock(detailUser, !detailUser.isActive)}>
+                            {detailUser.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </>
       )}
 
@@ -633,7 +869,7 @@ export default function AdminDashboard() {
             {pendingProducts.map((product) => (
               <div key={product._id || product.id} className="seller-table-row">
                 <div>{product.name}</div>
-                <div>{product.shopId}</div>
+                <div>{shopName(product.shopId)}</div>
                 <div>{Number(product.price || 0).toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })}</div>
                 <div className="admin-actions">
                   <button type="button" className="btn btn-primary" onClick={() => moderateProduct(product._id || product.id, 'approve')}>
@@ -688,7 +924,7 @@ export default function AdminDashboard() {
                     {product.name}
                     {hidden && product.hiddenReason && <small className="muted admin-hidden-reason">Lý do ẩn: {product.hiddenReason}</small>}
                   </div>
-                  <div>{product.shopId}</div>
+                  <div>{shopName(product.shopId)}</div>
                   <div>{formatCurrency(product.price)}</div>
                   <div>
                     <span className={`admin-status-badge ${hidden ? 'locked' : 'active'}`}>{hidden ? 'Đã ẩn' : 'Đang hiển thị'}</span>

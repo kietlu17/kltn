@@ -6,7 +6,8 @@ const {
   validateToken,
   getAdminUsers,
   lockUser,
-  unlockUser
+  unlockUser,
+  updateUserByAdmin
 } = require('../controllers/authController');
 const { requireAdmin } = require('../middleware/requireAdmin');
 
@@ -19,5 +20,6 @@ router.post('/session', validateToken);
 router.get('/admin/users', requireAdmin, getAdminUsers);
 router.patch('/admin/users/:id/lock', requireAdmin, lockUser);
 router.patch('/admin/users/:id/unlock', requireAdmin, unlockUser);
+router.patch('/admin/users/:id', requireAdmin, updateUserByAdmin);
 
 module.exports = router;

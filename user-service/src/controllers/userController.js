@@ -170,7 +170,51 @@ async function setDefaultAddress(req, res) {
   }
 }
 
+function isAdminRequest(req) {
+  // The gateway already limits /users/admin/* to admins and strips spoofed
+  // identity headers; this is a second check inside the service.
+  return String(req.headers['x-user-role'] || '') === 'admin';
+}
+
+async function getUserByAdmin(req, res) {
+  if (!isAdminRequest(req)) return res.status(403).json({ message: 'Forbidden' });
+  try {
+    const user = await UserProfile.findOne({ userId: req.params.id });
+    // A user may never have opened their profile page: return an empty one.
+    return res.json(user || { userId: req.params.id, name: '', phone: '', address: '', addresses: [] });
+  } catch (err) {
+    return res.status(500).json({ message: 'Get user failed', error: err.message });
+  }
+}
+
+async function updateUserByAdmin(req, res) {
+  if (!isAdminRequest(req)) return res.status(403).json({ message: 'Forbidden' });
+  try {
+    const { name, phone, address } = req.body || {};
+    const updates = {};
+    if (name !== undefined) updates.name = String(name).trim().slice(0, 120);
+    if (address !== undefined) updates.address = String(address).trim().slice(0, 300);
+    if (phone !== undefined) {
+      const nextPhone = String(phone).trim();
+      if (nextPhone && !/^\+?[0-9 .-]{8,15}$/.test(nextPhone)) {
+        return res.status(400).json({ message: 'Số điện thoại không hợp lệ' });
+      }
+      updates.phone = nextPhone;
+    }
+    const user = await UserProfile.findOneAndUpdate(
+      { userId: req.params.id },
+      { $set: updates, $setOnInsert: { userId: req.params.id } },
+      { new: true, upsert: true }
+    );
+    return res.json(user);
+  } catch (err) {
+    return res.status(500).json({ message: 'Update user failed', error: err.message });
+  }
+}
+
 module.exports = {
+  getUserByAdmin,
+  updateUserByAdmin,
   createUser,
   getUsers,
   getUserById,

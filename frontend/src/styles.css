@@ -3407,11 +3407,120 @@ img {
 }
 
 .admin-users-table .seller-table-row {
+  min-width: 920px;
   grid-template-columns:
-    minmax(260px, 2.4fr)
+    minmax(240px, 2fr)
+    minmax(180px, 1.4fr)
     minmax(110px, 0.8fr)
-    minmax(130px, 0.9fr)
-    minmax(160px, 1fr);
+    minmax(120px, 0.8fr)
+    minmax(190px, 1.1fr);
+}
+
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.admin-modal {
+  width: min(640px, 100%);
+  padding: 20px 22px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+
+.admin-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-modal-header h3 {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.admin-modal-section {
+  padding: 12px 0;
+  border-top: 1px solid #e8ebf0;
+}
+
+.admin-modal-section h4 {
+  margin: 0 0 8px;
+  color: #172033;
+  font-size: 14px;
+}
+
+.admin-detail-list {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.admin-detail-list dt {
+  color: #64748b;
+}
+
+.admin-detail-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-address-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.admin-address-list li {
+  padding: 8px 10px;
+  border: 1px solid #e8ebf0;
+  border-radius: 8px;
+}
+
+.admin-address-list .admin-status-badge {
+  margin-left: 8px;
+}
+
+.admin-modal-form {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-modal-form label {
+  display: grid;
+  gap: 4px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-modal-form input,
+.admin-modal-form textarea {
+  width: 100%;
+  font-weight: 400;
+}
+
+.admin-modal-form small {
+  font-weight: 400;
+}
+
+.admin-modal .admin-actions {
+  margin-top: 12px;
 }
 
 .admin-products-table .seller-table-row {

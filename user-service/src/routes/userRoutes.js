@@ -1,5 +1,7 @@
 const express = require('express');
 const {
+  getUserByAdmin,
+  updateUserByAdmin,
   createUser,
   getUsers,
   getUserById,
@@ -13,6 +15,9 @@ const {
 
 const router = express.Router();
 
+// Admin routes go first so "/admin/:id" is never read as a user id.
+router.get('/admin/:id', getUserByAdmin);
+router.put('/admin/:id', updateUserByAdmin);
 router.post('/', createUser);
 router.get('/', getUsers);
 router.get('/:id', getUserById);
