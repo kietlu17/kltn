@@ -102,8 +102,9 @@ export default function VoucherManager({ title = 'Quản lý mã giảm giá' })
       minOrderAmount: Number(form.minOrderAmount),
       quantity: Number(form.quantity),
       usageLimitPerUser: Number(form.usageLimitPerUser),
-      startAt: form.startAt,
-      endAt: form.endAt
+      // The inputs hold local time without a zone; the server runs in UTC.
+      startAt: new Date(form.startAt).toISOString(),
+      endAt: new Date(form.endAt).toISOString()
     };
     try {
       if (editingId) {
