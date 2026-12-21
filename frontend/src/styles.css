@@ -3236,6 +3236,19 @@ img {
   color: var(--primary);
 }
 
+.about {
+  line-height: 1.6;
+}
+
+.about h3 {
+  margin: 24px 0 8px;
+}
+
+.about ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
 .policy-list {
   list-style: none;
   margin: 16px 0 0;

@@ -188,7 +188,7 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <div className="banner-strip">
+        {/* <div className="banner-strip">
           <div>
             <span className="banner-strip-icon">GH</span>
             <h4>Miễn phí vận chuyển</h4>
@@ -204,7 +204,7 @@ export default function Home() {
             <h4>Flash sale mỗi ngày</h4>
             <p>Ưu đãi mới mỗi giờ</p>
           </div>
-        </div>
+        </div> */}
       </section>
 
       <section className="container">
