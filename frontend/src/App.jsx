@@ -1,4 +1,5 @@
-﻿import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+﻿import { Link, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import Logo from './components/Logo.jsx';
 import Navbar from './components/Navbar.jsx';
 import Toast from './components/Toast.jsx';
 import ShoppingAssistant from './components/ShoppingAssistant.jsx';
@@ -13,7 +14,8 @@ import Orders from './pages/Orders.jsx';
 import Profile from './pages/Profile.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
-import Help from './pages/Help.jsx';
+import About from './pages/About.jsx';
+import Terms from './pages/Terms.jsx';
 import Addresses from './pages/Addresses.jsx';
 import CarrierSimulator from './pages/CarrierSimulator.jsx';
 import SellerLayout from './seller/SellerLayout.jsx';
@@ -99,7 +101,8 @@ export default function App() {
           />
           <Route path="/login" element={<Login expectedRole="buyer" />} />
           <Route path="/register" element={<Register forcedRole="buyer" />} />
-          <Route path="/help" element={<Help />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="/carrier" element={<CarrierSimulator />} />
           <Route path="/seller/login" element={<Login expectedRole="seller" />} />
           <Route path="/seller/register" element={<Register forcedRole="seller" />} />
@@ -141,13 +144,12 @@ export default function App() {
       <footer className="footer">
         <div className="container footer-inner">
           <div>
-            <h4>Shopee Lite</h4>
-            <p className="muted">Sàn thương mại được xây dựng cho demo microservices nhanh.</p>
+            <h4 className="footer-brand"><Logo /> Shopee Lite</h4>
+            {/* <p className="muted">Sàn thương mại được xây dựng cho demo microservices nhanh.</p> */}
           </div>
           <div className="footer-links">
-            <span>Giới thiệu</span>
-            <span>Trung tâm trợ giúp</span>
-            <span>Điều khoản</span>
+            <Link to="/about" onClick={() => window.scrollTo(0, 0)}>Giới thiệu</Link>
+            <Link to="/terms" onClick={() => window.scrollTo(0, 0)}>Điều khoản</Link>
           </div>
         </div>
       </footer>

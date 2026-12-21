@@ -208,10 +208,10 @@ export default function Home() {
       </section>
 
       <section className="container">
-        <div className="section-header">
-          <h2>{query ? `Kết quả cho "${query}"` : 'Gợi ý dành cho bạn'}</h2>
+        {/* <div className="section-header"> */}
+          {/* <h2>{query ? `Kết quả cho "${query}"` : 'Gợi ý dành cho bạn'}</h2>
           <span className="section-link">Xem tất cả</span>
-        </div>
+        </div> */}
 
         {query && (
           <div className="search-section-block">

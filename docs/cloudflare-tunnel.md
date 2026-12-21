@@ -104,9 +104,9 @@ try {
 ```
 
 When `SEPAY_WEBHOOK_API_KEY` is configured, the expected result is HTTP `401`
-with `Unauthorized webhook`. If the key is missing, the application fails
-closed with HTTP `503` and `Missing SEPAY_WEBHOOK_API_KEY`; it does not accept
-the payload. A Cloudflare-branded HTML response, `403`, or a redirect to an
+with `Unauthorized webhook`. If the key is missing, the application skips
+authentication, logs a warning and accepts any payload, so anyone who knows the
+URL can post a fake payment: set the key in production. A Cloudflare-branded HTML response, `403`, or a redirect to an
 Access login page means the Cloudflare policy is blocking the callback before
 it reaches the application.
 

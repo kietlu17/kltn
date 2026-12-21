@@ -254,16 +254,16 @@ async function markRequestFailed(request, reason, metadata = {}) {
 async function processSepayWebhook(payload, headers = {}) {
   const config = assertSepayConfig();
   const expectedKey = config.webhookApiKey;
-  if (!expectedKey) {
-    const err = new Error('Missing SEPAY_WEBHOOK_API_KEY');
-    err.status = 503;
-    throw err;
-  }
-  const authHeader = parseAuthorizationHeader(headers.authorization || headers.Authorization);
-  if (authHeader !== `Apikey ${expectedKey}`) {
-    const err = new Error('Unauthorized webhook');
-    err.status = 401;
-    throw err;
+  if (expectedKey) {
+    const authHeader = parseAuthorizationHeader(headers.authorization || headers.Authorization);
+    if (authHeader !== `Apikey ${expectedKey}`) {
+      const err = new Error('Unauthorized webhook');
+      err.status = 401;
+      throw err;
+    }
+  } else {
+    // Without a key anyone who knows the URL can post a fake payment.
+    console.warn('SEPAY_WEBHOOK_API_KEY is not set: accepting SePay webhook without authentication');
   }
 
   const transactionId = payload?.id != null ? String(payload.id) : '';

@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import SearchBar from './SearchBar.jsx';
 import CartBadge from './CartBadge.jsx';
+import Logo from './Logo.jsx';
 import useShopMap from '../hooks/useShopMap';
 import api from '../services/api';
 
@@ -110,6 +111,7 @@ export default function Navbar() {
     <header className="navbar">
       <div className="container navbar-main">
         <Link to={isSeller ? '/seller/dashboard' : '/'} className="logo">
+          <Logo />
           Shopee Lite
         </Link>
 
@@ -137,7 +139,7 @@ export default function Navbar() {
             </>
           )}
 
-          <Link to="/carrier" className="text-link">vận chuyển</Link>
+          <Link to="/carrier" className="text-link">Vận chuyển</Link>
 
           {isSeller && (
             <Link to="/seller/dashboard" className="cart-link">Khu vực người bán</Link>
