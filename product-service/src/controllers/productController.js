@@ -336,7 +336,7 @@ async function createProduct(req, res) {
 
 async function getProducts(req, res) {
   try {
-    const { shopId, q, moderationStatus, categoryId, minPrice, maxPrice, sort } = req.query;
+    const { shopId, q, moderationStatus, categoryId, minPrice, maxPrice, sort, onSale } = req.query;
     const pagination = parseProductsPagination(req.query);
     const role = req.headers['x-user-role'] || '';
     const requesterShopId = req.headers['x-user-shop-id'] || req.headers['x-user-id'] || '';
@@ -353,6 +353,8 @@ async function getProducts(req, res) {
       if (Number.isFinite(minPriceValue)) filter.price.$gte = minPriceValue;
       if (Number.isFinite(maxPriceValue)) filter.price.$lte = maxPriceValue;
     }
+
+    if (onSale === 'true') filter.$expr = { $gt: ['$originalPrice', '$price'] };
 
     const isAdmin = role === 'admin';
     const isSellerViewingOwnShop =

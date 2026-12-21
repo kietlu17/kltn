@@ -160,7 +160,7 @@ export default function Home() {
               <button type="button" className="btn btn-primary" onClick={() => navigate('/products?sort=sold_desc')}>
                 Mua ngay
               </button>
-              <button type="button" className="btn btn-outline" onClick={() => navigate('/products?sort=price_asc')}>
+              <button type="button" className="btn btn-outline" onClick={() => navigate('/vouchers')}>
                 Xem voucher
               </button>
             </div>

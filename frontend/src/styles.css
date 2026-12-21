@@ -2630,6 +2630,33 @@ img {
   color: #0f766e;
 }
 
+.voucher-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.voucher-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid #ffd4cc;
+  border-radius: 8px;
+  background: #fff7f5;
+}
+
+.voucher-card strong {
+  color: var(--primary);
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.voucher-card .btn {
+  margin-top: auto;
+  text-align: center;
+}
+
 .voucher-picker {
   display: flex;
   flex-direction: column;

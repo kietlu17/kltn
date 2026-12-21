@@ -101,6 +101,7 @@ const PUBLIC_PATHS = [
   { method: 'POST', path: '/auth/register' },
   { method: 'POST', path: '/auth/session' },
   { method: 'GET', path: '/shops' },
+  { method: 'GET', path: '/vouchers/active' },
   { method: 'POST', path: '/orders/shipping/callback' },
   { method: 'POST', path: '/payments/wallet/cod-remittances' },
   { method: 'POST', path: '/payments/sepay/webhook' }

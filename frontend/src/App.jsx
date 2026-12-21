@@ -14,6 +14,7 @@ import Orders from './pages/Orders.jsx';
 import Profile from './pages/Profile.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
+import Vouchers from './pages/Vouchers.jsx';
 import About from './pages/About.jsx';
 import Terms from './pages/Terms.jsx';
 import Addresses from './pages/Addresses.jsx';
@@ -101,6 +102,7 @@ export default function App() {
           />
           <Route path="/login" element={<Login expectedRole="buyer" />} />
           <Route path="/register" element={<Register forcedRole="buyer" />} />
+          <Route path="/vouchers" element={<Vouchers />} />
           <Route path="/about" element={<About />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/carrier" element={<CarrierSimulator />} />

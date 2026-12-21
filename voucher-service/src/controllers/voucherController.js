@@ -189,6 +189,35 @@ async function listVouchers(req, res) {
   }
 }
 
+// Public: vouchers a buyer could use right now. Leaves out who created them.
+async function listActiveVouchers(_req, res) {
+  try {
+    const now = new Date();
+    const rows = await Voucher.findAll({
+      where: {
+        status: 'active',
+        start_at: { [Op.lte]: now },
+        end_at: { [Op.gte]: now },
+        used_count: { [Op.lt]: sequelize.col('quantity') }
+      },
+      order: [['end_at', 'ASC']]
+    });
+    return res.json(rows.map((voucher) => ({
+      code: voucher.code,
+      name: voucher.name,
+      type: voucher.type,
+      shopId: voucher.shop_id,
+      discountValue: toNumber(voucher.discount_value),
+      maxDiscountAmount: toNumber(voucher.max_discount_amount),
+      minOrderAmount: toNumber(voucher.min_order_amount),
+      remaining: toInt(voucher.quantity) - toInt(voucher.used_count),
+      endAt: voucher.end_at
+    })));
+  } catch (err) {
+    return res.status(500).json({ message: 'List active vouchers failed', error: err.message });
+  }
+}
+
 async function listCheckoutVouchers(req, res) {
   try {
     const items = normalizeItems(req.body?.items);
@@ -397,6 +426,7 @@ async function commitVoucher(req, res) {
 
 module.exports = {
   listVouchers,
+  listActiveVouchers,
   listCheckoutVouchers,
   createVoucher,
   updateVoucher,

@@ -9,7 +9,9 @@ import { useToast } from '../context/ToastContext.jsx';
 import useShopMap from '../hooks/useShopMap';
 import useInventoryMap, { getAvailableStock } from '../hooks/useInventoryMap';
 
-export default function ProductList() {
+// With onSale the same list, filters included, shows only discounted products (used by the voucher page).
+export default function ProductList({ onSale = false }) {
+  const basePath = onSale ? '/vouchers' : '/products';
   const [products, setProducts] = useState([]);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
@@ -53,6 +55,7 @@ export default function ProductList() {
           categoryId: selectedCategoryId || undefined,
           q: searchQuery || undefined,
           sort,
+          onSale: onSale || undefined,
           minPrice: minPrice || undefined,
           maxPrice: maxPrice || undefined
         }
@@ -65,7 +68,7 @@ export default function ProductList() {
         setProducts([]);
         setPagination(null);
       });
-  }, [page, filtersKey]);
+  }, [page, filtersKey, onSale]);
 
   async function addToCart(product) {
     if (!product) return;
@@ -119,7 +122,7 @@ export default function ProductList() {
       }
     });
     const queryString = params.toString();
-    navigate(queryString ? `/products?${queryString}` : '/products');
+    navigate(queryString ? `${basePath}?${queryString}` : basePath);
   }
 
   function applyPriceFilter(event) {
@@ -132,14 +135,14 @@ export default function ProductList() {
 
   function clearFilters() {
     setPriceDraft({ minPrice: '', maxPrice: '' });
-    navigate('/products');
+    navigate(basePath);
   }
 
   return (
     <div className="container page-section product-list-page">
       <div className="section-header product-list-header">
         <div>
-          <h2>{selectedCategory?.name || (searchQuery ? `Tìm kiếm "${searchQuery}"` : 'Sàn thương mại')}</h2>
+          <h2>{selectedCategory?.name || (searchQuery ? `Tìm kiếm "${searchQuery}"` : onSale ? 'Sản phẩm đang giảm giá' : 'Sàn thương mại')}</h2>
           <p className="muted">Lọc theo danh mục, khoảng giá và thứ tự hiển thị.</p>
         </div>
         <span className="section-link">{pagination?.total ?? decoratedProducts.length} sản phẩm</span>

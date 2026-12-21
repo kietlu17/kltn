@@ -1,6 +1,7 @@
 const express = require('express');
 const {
   listVouchers,
+  listActiveVouchers,
   listCheckoutVouchers,
   createVoucher,
   updateVoucher,
@@ -12,6 +13,7 @@ const {
 const router = express.Router();
 
 router.get('/', listVouchers);
+router.get('/active', listActiveVouchers);
 router.post('/checkout', listCheckoutVouchers);
 router.post('/', createVoucher);
 router.put('/:id', updateVoucher);
